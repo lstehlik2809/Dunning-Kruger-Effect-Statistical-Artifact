@@ -10,7 +10,7 @@ Within two or three iterations, in about 5 minutes total, the simulator was good
 
 <div style="text-align:center;">
   <a href="https://claude.ai/public/artifacts/b82b79ef-d125-4aec-a4a1-57394f70cf63" target="_blank">
-    <img src="app_pic.png" style="width:80%;" alt="Claude artifact preview">
+    <img src="app_pic.png" style="width:65%;" alt="Claude artifact preview">
   </a>
 </div>
 
