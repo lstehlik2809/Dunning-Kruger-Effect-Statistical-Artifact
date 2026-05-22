@@ -9,7 +9,7 @@ So I called Claude to the rescue and asked it to put together a simple simulator
 Within two or three iterations, in about 5 minutes total, the simulator was good enough to use. You can check it out for yourself [here](https://lstehlik2809.github.io/Dunning-Kruger-Effect-Statistical-Artifact/index.html).
 
 <div style="text-align:center;">
-  <a href="https://claude.ai/public/artifacts/b82b79ef-d125-4aec-a4a1-57394f70cf63" target="_blank">
+  <a href="[https://claude.ai/public/artifacts/b82b79ef-d125-4aec-a4a1-57394f70cf63](https://lstehlik2809.github.io/Dunning-Kruger-Effect-Statistical-Artifact/index.html)" target="_blank">
     <img src="app_pic.png" style="width:65%;" alt="Claude artifact preview">
   </a>
 </div>
