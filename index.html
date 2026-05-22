@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dunning-Kruger Effect: Statistical Artifact</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --panel-bg: #f7f9fc;
+    --panel-border: #e3e8ef;
+    --text-primary: #111827;
+    --text-secondary: #4b5563;
+    --text-muted: #6b7280;
+    --accent-blue: #2563eb;
+    --accent-blue-hover: #1d4ed8;
+    --accent-red: #dc2626;
+    --accent-orange: #f59e0b;
+    --accent-green: #10b981;
+    --quartile-blue: #1d4ed8;
+    --table-border: #e5e7eb;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text-primary);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  .container {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 32px 24px 64px;
+  }
+
+  h1 {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin: 0 0 6px;
+    letter-spacing: -0.01em;
+  }
+
+  .subtitle {
+    color: var(--text-secondary);
+    font-size: 14px;
+    margin: 0 0 24px;
+  }
+
+  .card {
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+
+  .card-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin: 0 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* Parameters */
+  .param-group {
+    margin-bottom: 14px;
+  }
+  .param-group:last-of-type {
+    margin-bottom: 18px;
+  }
+  .param-label {
+    display: block;
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+  }
+  .param-label .value {
+    color: var(--text-primary);
+    font-weight: 500;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 2px;
+    background: #d1d5db;
+    outline: none;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent-blue);
+    cursor: pointer;
+    border: none;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent-blue);
+    cursor: pointer;
+    border: none;
+  }
+  /* fill effect via gradient */
+  input[type="range"] {
+    background: linear-gradient(
+      to right,
+      var(--accent-blue) 0%,
+      var(--accent-blue) var(--fill, 50%),
+      #d1d5db var(--fill, 50%),
+      #d1d5db 100%
+    );
+  }
+
+  button.primary {
+    background: var(--accent-blue);
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.15s ease;
+  }
+  button.primary:hover { background: var(--accent-blue-hover); }
+
+  /* Chart wrappers */
+  .chart-wrapper {
+    position: relative;
+    height: 280px;
+    width: 100%;
+  }
+  .chart-note {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 12px;
+    font-style: italic;
+  }
+
+  /* Table */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th {
+    text-align: left;
+    font-weight: 600;
+    color: var(--text-secondary);
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--table-border);
+    font-size: 12px;
+  }
+  th:not(:first-child) { text-align: right; }
+  td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--table-border);
+    color: var(--text-primary);
+  }
+  td:not(:first-child) { text-align: right; }
+  tr:last-child td { border-bottom: none; }
+  .quartile-label {
+    color: var(--quartile-blue);
+    font-weight: 600;
+  }
+  .error-positive {
+    color: var(--accent-red);
+    font-weight: 500;
+  }
+  .insight {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--table-border);
+    font-size: 12px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+  .insight strong { color: var(--text-primary); }
+
+  /* How this works */
+  details {
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 0;
+  }
+  details summary {
+    padding: 14px 20px;
+    cursor: pointer;
+    font-weight: 500;
+    font-size: 14px;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    list-style: none;
+    user-select: none;
+  }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::after {
+    content: "▶";
+    margin-left: auto;
+    color: var(--accent-blue);
+    font-size: 11px;
+    transition: transform 0.2s ease;
+  }
+  details[open] summary::after { transform: rotate(90deg); }
+  details .content {
+    padding: 0 20px 18px;
+    font-size: 13px;
+    line-height: 1.65;
+    color: var(--text-secondary);
+  }
+  details .content h4 {
+    color: var(--text-primary);
+    font-size: 13px;
+    margin: 14px 0 6px;
+  }
+  details .content p { margin: 0 0 10px; }
+  details .content ul { margin: 0 0 10px; padding-left: 20px; }
+  details .content li { margin-bottom: 4px; }
+
+  .icon {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    color: var(--accent-blue);
+  }
+
+  @media (max-width: 600px) {
+    .container { padding: 16px; }
+    h1 { font-size: 22px; }
+    .chart-wrapper { height: 240px; }
+    th, td { padding: 8px 6px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Dunning-Kruger Effect: Statistical Artifact</h1>
+  <p class="subtitle">Demonstrating how regression to the mean, boundary constraints, and BTAE create the DK pattern</p>
+
+  <!-- Parameters -->
+  <div class="card">
+    <h2 class="card-title">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Parameters
+    </h2>
+
+    <div class="param-group">
+      <label class="param-label">Participants: <span class="value" id="n-value">2000</span></label>
+      <input type="range" id="n-slider" min="100" max="5000" step="100" value="2000" />
+    </div>
+
+    <div class="param-group">
+      <label class="param-label">Measurement Noise: <span class="value" id="noise-value">±30%</span></label>
+      <input type="range" id="noise-slider" min="0" max="50" step="1" value="30" />
+    </div>
+
+    <div class="param-group">
+      <label class="param-label">BTAE Bias: <span class="value" id="btae-value">+15%</span></label>
+      <input type="range" id="btae-slider" min="0" max="30" step="1" value="15" />
+    </div>
+
+    <button class="primary" id="regenerate-btn">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:white"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+      Regenerate Data
+    </button>
+  </div>
+
+  <!-- DK Pattern Chart -->
+  <div class="card">
+    <h2 class="card-title">Classic Dunning-Kruger Pattern</h2>
+    <div class="chart-wrapper">
+      <canvas id="dk-chart"></canvas>
+    </div>
+    <p class="chart-note">Note how low performers overestimate and high performers underestimate—the classic DK effect</p>
+  </div>
+
+  <!-- Scatter Plot -->
+  <div class="card">
+    <h2 class="card-title">Individual Data Points</h2>
+    <div class="chart-wrapper">
+      <canvas id="scatter-chart"></canvas>
+    </div>
+    <p class="chart-note">Notice the boundary constraints: points cluster above the line at low scores, below at high scores</p>
+  </div>
+
+  <!-- Table -->
+  <div class="card">
+    <h2 class="card-title">Homoscedasticity Check: Error Variance by Quartile</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Quartile</th>
+          <th>Avg Performance</th>
+          <th>Avg Self-Assessment</th>
+          <th>Avg Error</th>
+          <th>Error Std Dev</th>
+        </tr>
+      </thead>
+      <tbody id="stats-tbody"></tbody>
+    </table>
+    <div class="insight">
+      <strong>Key Insight:</strong> Error standard deviation remains relatively constant across quartiles (homoscedastic). If DK were real, we'd expect much higher variance in Q1 (heteroscedastic).
+    </div>
+  </div>
+
+  <!-- How It Works -->
+  <details>
+    <summary>
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+      How This Works
+    </summary>
+    <div class="content">
+      <p>
+        The Dunning-Kruger effect is traditionally described as a <em>psychological</em> phenomenon: people with low ability supposedly lack the metacognitive skill to recognize their incompetence ("the dual burden of incompetence"). This simulator shows that the classic DK pattern emerges naturally from three purely <strong>statistical</strong> mechanisms—no psychology required.
+      </p>
+
+      <h4>1. Regression to the mean (measurement noise)</h4>
+      <p>
+        Each participant has a true ability. Both their measured performance and their self-assessment are noisy estimates of that ability with independent errors. When you sort people by <em>measured</em> performance, the lowest quartile is inflated with people whose noise was negative on the test. Their self-assessment—which has independent noise—regresses toward their (higher) true ability, producing apparent overestimation. The same logic, mirrored, makes top performers look like they underestimate.
+      </p>
+
+      <h4>2. Boundary constraints (floor/ceiling effects)</h4>
+      <p>
+        Scores cannot go below 0 or above 100. At the bottom, errors can only push self-assessments <em>upward</em>; at the top, only <em>downward</em>. This guarantees an asymmetry that mimics the DK pattern even before any psychology enters the picture.
+      </p>
+
+      <h4>3. Better-Than-Average Effect (BTAE)</h4>
+      <p>
+        Most people rate themselves slightly above average regardless of ability. This is a near-universal bias, not a property of the incompetent. Adding a constant upward shift to everyone's self-assessment lifts the entire red line above the blue line—the gap then varies by quartile due to the boundary effects above.
+      </p>
+
+      <h4>The diagnostic test</h4>
+      <p>
+        If DK were a real psychological asymmetry (low performers being uniquely bad at self-assessment), we would expect the <strong>variance</strong> of self-assessment errors to be much larger in Q1 than in Q4—heteroscedasticity. The error-by-quartile table shows the variance stays roughly flat: the data are <em>homoscedastic</em>. The pattern is in the means, not the spread, which is the signature of a statistical artifact.
+      </p>
+
+      <p style="margin-top: 16px;">
+        <strong>Further reading:</strong> Nuhfer et al. (2017), Gignac &amp; Zajenkowski (2020), and Krajc &amp; Ortmann (2008) all show that the DK curve is reproduced by random data plus the mechanisms above.
+      </p>
+    </div>
+  </details>
+</div>
+
+<script>
+  // ============== Simulation ==============
+  function clip(x, lo, hi) {
+    return Math.max(lo, Math.min(hi, x));
+  }
+
+  // Uniform noise on [-amt, +amt]
+  function uniformNoise(amt) {
+    return (Math.random() * 2 - 1) * amt;
+  }
+
+  function generateData(n, noisePct, btaeBias) {
+    // True ability is uniform on [0, 100].
+    // Actual performance = truth + uniform noise on [-noisePct, +noisePct], clipped to [0, 100].
+    // Self-assessment = truth + btaeBias + INDEPENDENT uniform noise, clipped.
+    // Independent noise terms are exactly what generates the regression-to-the-mean artifact.
+    const data = [];
+    for (let i = 0; i < n; i++) {
+      const truth = Math.random() * 100;
+      const actual = clip(truth + uniformNoise(noisePct), 0, 100);
+      const selfAssess = clip(truth + btaeBias + uniformNoise(noisePct), 0, 100);
+      data.push({ truth, actual, selfAssess });
+    }
+    return data;
+  }
+
+  function computeQuartileStats(data) {
+    const sorted = [...data].sort((a, b) => a.actual - b.actual);
+    const n = sorted.length;
+    const qSize = Math.floor(n / 4);
+    const stats = [];
+    for (let q = 0; q < 4; q++) {
+      const start = q * qSize;
+      const end = q === 3 ? n : (q + 1) * qSize;
+      const slice = sorted.slice(start, end);
+      const avgActual = slice.reduce((s, d) => s + d.actual, 0) / slice.length;
+      const avgSelf = slice.reduce((s, d) => s + d.selfAssess, 0) / slice.length;
+      const errors = slice.map(d => d.selfAssess - d.actual);
+      const avgError = errors.reduce((s, e) => s + e, 0) / errors.length;
+      const variance = errors.reduce((s, e) => s + (e - avgError) ** 2, 0) / errors.length;
+      const sd = Math.sqrt(variance);
+      stats.push({
+        quartile: `Q${q + 1}`,
+        avgActual,
+        avgSelf,
+        avgError,
+        sd
+      });
+    }
+    return stats;
+  }
+
+  // ============== Charts ==============
+  let dkChart, scatterChart;
+
+  function makeDKChart(stats) {
+    const ctx = document.getElementById('dk-chart').getContext('2d');
+    const labels = stats.map(s => s.quartile);
+    const actualData = stats.map(s => s.avgActual);
+    const selfData = stats.map(s => s.avgSelf);
+
+    if (dkChart) dkChart.destroy();
+    dkChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Actual Performance',
+            data: actualData,
+            borderColor: '#2563eb',
+            backgroundColor: '#2563eb',
+            pointRadius: 5,
+            pointHoverRadius: 7,
+            borderWidth: 2,
+            tension: 0
+          },
+          {
+            label: 'Self-Assessment',
+            data: selfData,
+            borderColor: '#dc2626',
+            backgroundColor: '#dc2626',
+            pointRadius: 5,
+            pointHoverRadius: 7,
+            borderWidth: 2,
+            tension: 0
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: {
+              boxWidth: 14,
+              boxHeight: 2,
+              padding: 16,
+              font: { size: 12 }
+            }
+          },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}`
+            }
+          }
+        },
+        scales: {
+          x: {
+            title: { display: true, text: 'Performance Quartile', font: { size: 12 }, color: '#6b7280' },
+            grid: { color: '#f3f4f6' },
+            ticks: { color: '#6b7280', font: { size: 12 } }
+          },
+          y: {
+            title: { display: true, text: 'Score', font: { size: 12 }, color: '#6b7280' },
+            min: 0,
+            max: 100,
+            grid: { color: '#f3f4f6' },
+            ticks: { color: '#6b7280', font: { size: 12 } }
+          }
+        }
+      }
+    });
+  }
+
+  function makeScatterChart(data) {
+    const ctx = document.getElementById('scatter-chart').getContext('2d');
+    // Sample to avoid overplotting—cap at 600 visible points
+    const sample = data.length > 600
+      ? data.filter(() => Math.random() < 600 / data.length)
+      : data;
+    const points = sample.map(d => ({ x: d.actual, y: d.selfAssess }));
+
+    if (scatterChart) scatterChart.destroy();
+    scatterChart = new Chart(ctx, {
+      type: 'scatter',
+      data: {
+        datasets: [
+          {
+            label: 'Participants',
+            data: points,
+            backgroundColor: 'rgba(245, 158, 11, 0.55)',
+            borderColor: 'rgba(245, 158, 11, 0.7)',
+            borderWidth: 0,
+            pointRadius: 3
+          },
+          {
+            label: 'Perfect Calibration',
+            type: 'line',
+            data: [{ x: 0, y: 0 }, { x: 100, y: 100 }],
+            borderColor: '#9ca3af',
+            borderDash: [4, 4],
+            borderWidth: 1.5,
+            pointRadius: 0,
+            fill: false
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => {
+                if (ctx.datasetIndex === 1) return 'Perfect calibration';
+                return `Actual: ${ctx.parsed.x.toFixed(1)}, Self: ${ctx.parsed.y.toFixed(1)}`;
+              }
+            }
+          },
+          annotation: {} // placeholder
+        },
+        scales: {
+          x: {
+            type: 'linear',
+            title: { display: true, text: 'Actual Performance', font: { size: 12 }, color: '#6b7280' },
+            min: 0, max: 100,
+            grid: { color: '#f3f4f6' },
+            ticks: { color: '#6b7280', font: { size: 12 } }
+          },
+          y: {
+            title: { display: true, text: 'Self-Assessment', font: { size: 12 }, color: '#6b7280' },
+            min: 0, max: 100,
+            grid: { color: '#f3f4f6' },
+            ticks: { color: '#6b7280', font: { size: 12 } }
+          }
+        }
+      },
+      plugins: [{
+        // Custom label "Perfect Calibration" near the diagonal
+        id: 'diagonalLabel',
+        afterDatasetsDraw(chart) {
+          const { ctx, scales: { x, y } } = chart;
+          const px = x.getPixelForValue(50);
+          const py = y.getPixelForValue(50);
+          ctx.save();
+          ctx.font = '12px -apple-system, BlinkMacSystemFont, sans-serif';
+          ctx.fillStyle = '#10b981';
+          ctx.textAlign = 'left';
+          ctx.fillText('Perfect Calibration', px + 4, py - 6);
+          ctx.restore();
+        }
+      }]
+    });
+  }
+
+  function renderTable(stats) {
+    const tbody = document.getElementById('stats-tbody');
+    tbody.innerHTML = stats.map(s => `
+      <tr>
+        <td><span class="quartile-label">${s.quartile}</span></td>
+        <td>${s.avgActual.toFixed(1)}</td>
+        <td>${s.avgSelf.toFixed(1)}</td>
+        <td class="error-positive">${s.avgError >= 0 ? '+' : ''}${s.avgError.toFixed(1)}</td>
+        <td>${s.sd.toFixed(1)}</td>
+      </tr>
+    `).join('');
+  }
+
+  // ============== Wiring ==============
+  function updateSliderFill(slider) {
+    const min = +slider.min, max = +slider.max, val = +slider.value;
+    const pct = ((val - min) / (max - min)) * 100;
+    slider.style.setProperty('--fill', pct + '%');
+  }
+
+  function getParams() {
+    return {
+      n: +document.getElementById('n-slider').value,
+      noise: +document.getElementById('noise-slider').value,
+      btae: +document.getElementById('btae-slider').value
+    };
+  }
+
+  function regenerate() {
+    const { n, noise, btae } = getParams();
+    document.getElementById('n-value').textContent = n;
+    document.getElementById('noise-value').textContent = `±${noise}%`;
+    document.getElementById('btae-value').textContent = `+${btae}%`;
+
+    const data = generateData(n, noise, btae);
+    const stats = computeQuartileStats(data);
+
+    makeDKChart(stats);
+    makeScatterChart(data);
+    renderTable(stats);
+  }
+
+  ['n-slider', 'noise-slider', 'btae-slider'].forEach(id => {
+    const el = document.getElementById(id);
+    updateSliderFill(el);
+    el.addEventListener('input', () => {
+      updateSliderFill(el);
+      regenerate();
+    });
+  });
+
+  document.getElementById('regenerate-btn').addEventListener('click', regenerate);
+
+  // Initial render
+  regenerate();
+</script>
+</body>
+</html>
